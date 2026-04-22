@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>テレビCM 接触回数別リーチ分布</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+    background: #f5f7fa;
+    color: #2d3748;
+    padding: 24px;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #1a202c;
+  }
+  .subtitle {
+    font-size: 14px;
+    color: #718096;
+    margin-bottom: 24px;
+  }
+  .controls {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .control-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #4a5568;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .control-group .value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #3182ce;
+  }
+  .control-group .unit {
+    font-size: 13px;
+    font-weight: 400;
+    color: #718096;
+  }
+  input[type="range"] {
+    width: 220px;
+    accent-color: #3182ce;
+    cursor: pointer;
+  }
+  .chart-wrapper {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .stat-card .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #a0aec0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .stat-card .stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #2d3748;
+  }
+  .stat-card .stat-unit {
+    font-size: 12px;
+    color: #718096;
+    font-weight: 400;
+  }
+  .explanation {
+    background: #ebf8ff;
+    border-left: 4px solid #3182ce;
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #2c5282;
+  }
+  .explanation strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+  .preset-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .preset-btn {
+    padding: 6px 14px;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    background: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: #4a5568;
+  }
+  .preset-btn:hover {
+    background: #3182ce;
+    color: #fff;
+    border-color: #3182ce;
+  }
+  .preset-btn.active {
+    background: #3182ce;
+    color: #fff;
+    border-color: #3182ce;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>テレビCM 接触回数別リーチ分布シミュレーション</h1>
+  <p class="subtitle">横軸＝CM接触回数、縦軸｝その回数だけ接触した世帯数（想定総世帯数 5,000万世帯）</p>
+
+  <div class="controls">
+    <div class="control-group">
+      <label>投下GRP</label>
+      <div><span class="value" id="grpValue">1000</span><span class="unit"> GRP</span></div>
+      <input type="range" id="grpSlider" min="200" max="5000" step="100" value="1000">
+    </div>
+    <div class="control-group">
+      <label>プリセット</label>
+      <div class="preset-buttons">
+        <button class="preset-btn" data-grp="300">軽め (300)</button>
+        <button class="preset-btn" data-grp="1000" >標準 (1000)</button>
+        <button class="preset-btn" data-grp="2000">重め (2000)</button>
+        <button class="preset-btn" data-grp="3500">大量投下 (3500)</button>
+        <button class="preset-btn" data-grp="5000">超大量 (5000)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats" id="statsRow"></div>
+
+  <div class="chart-wrapper">
+    <canvas id="freqChart" height="110"></canvas>
+  </div>
+
+  <div class="chart-wrapper">
+    <canvas id="cumulChart" height="100"></canvas>
+  </div>
+
+  <div class="explanation">
+    <strong>この分布の形について</strong>
+    テレビCMの接触回数分布は、一般的に<b>右に裾を引く（右裾が長い）形</b>になります。
+    1回だけ接触した層が最も多く、回数が増えるにつれて急激に減少していきます。
+    これは視聴行動が均一ではなく、ヘビー視聴者とライト視聴者の差が大きいためです。<br><br>
+    ※本シミュレーションは負の二項分布モデルに基づく概算であり、実際の放映データとは異なります。
+  </div>
+</div>
+
+<script>
+const TOTAL_HOUSEHOLDS = 50000000;
+const MAX_FREQ = 30;
+function computeDistribution(grp) {
+  const reachPct = Math.min(95, 30 * Math.log10(grp / 100 + 1) + 15 * Math.sqrt(grp / 1000));
+  const totalReach = TOTAL_HOUSEHOLDS * (reachPct / 100);
+  const avgFreq = (grp / 100) / (reachPct / 100);
+  const k = 0.8 + 0.3 * Math.log10(grp / 200 + 1);
+  const p = k / (k + avgFreq);
+  let probs = [];
+  const p0 = Math.pow(p, k);
+  for (let f = 1; f <= MAX_FREQ; f++) {
+    let logProb = 0;
+    for (let i = 0; i < f; i++) logProb += Math.log(k + i) - Math.log(i + 1);
+    logProb += k * Math.log(p) + f * Math.log(1 - p);
+    probs.push(Math.exp(logProb));
+  }
+  const normFactor = 1 - p0;
+  const freqData = probs.map(prob => Math.round(totalReach * (prob / normFactor)));
+  let cumulData = []; let running = 0;
+  for (let i = freqData.length - 1; i >= 0; i--) { running += freqData[i]; cumulData[i] = running; }
+  return { freqData, cumulData, totalReach: Math.round(totalReach), reachPct: reachPct.toFixed(1), avgFreq: avgFreq.toFixed(1), effectiveFreq3: cumulData[2] || 0 };
+}
+const ctx1 = document.getElementById('freqChart').getContext('2d');
+const ctx2 = document.getElementById('cumulChart').getContext('2d');
+const labels = Array.from({length: MAX_FREQ}, (_, i) => (i+1)+'回');
+const freqChart = new Chart(ctx1, { type: 'bar', data: { labels, datasets: [{ label: '接触世帯数', data: [], backgroundColor: 'rgba(49,130,206,0.75)', borderColor: 'rgba(49,130,206,1)', borderWidth: 1, borderRadius: 3 }] }, options: { responsive: true, plugins: { title: { display: true, text: '接触回数別リーチ（各回数ちょうどの世帯数）', font: { size: 15, weight: '600' }, padding: { bottom: 16 } }, tooltip: { callbacks: { label: ctx => (ctx.raw/10000).toFixed(0)+'万世帯' } }, legend: { display: false } }, scales: { y: { title: { display: true, text: '世帯数' }, ticks: { callback: v => (v/10000).toFixed(0)+'万' } }, x: { title: { display: true, text: 'CM接触回数' } } }, animation: { duration: 400 } } });
+const cumulChart = new Chart(ctx2, { type: 'line', data: { labels, datasets: [{ label: '累積リーチ', data: [], borderColor: '#e53e3e', backgroundColor: 'rgba(229,62,62,0.08)', borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: '#e53e3e', fill: true, tension: 0.3 }] }, options: { responsive: true, plugins: { title: { display: true, text: '累積リーチ（n回以上接触した世帯数）', font: { size: 15, weight: '600' }, padding: { bottom: 16 } }, tooltip: { callbacks: { label: ctx => ctx.label+'以上: '+(ctx.raw/10000).toFixed(0)+'万世帯' } }, legend: { display: false } }, scales: { y: { title: { display: true, text: '世帯数' }, ticks: { callback: v => (v/10000).toFixed(0)+'万' } }, x: { title: { display: true, text: 'n回以上' } } }, animation: { duration: 400 } } });
+function update(grp) {
+  document.getElementById('grpValue').textContent = grp;
+  document.getElementById('grpSlider').value = grp;
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.toggle('active', parseInt(btn.dataset.grp) === grp));
+  const r = computeDistribution(grp);
+  freqChart.data.datasets[0].data = r.freqData; freqChart.update();
+  cumulChart.data.datasets[0].data = r.cumulData; cumulChart.update();
+  document.getElementById('statsRow').innerHTML = '<div class="stat-card"><div class="stat-label">総リーチ（1回以上）</div><div class="stat-value">'+(r.totalReach/10000).toFixed(0)+'<span class="stat-unit"> 万世帯</span></div></div><div class="stat-card"><div class="stat-label">リーチ率</div><div class="stat-value">'+r.reachPct+'<span class="stat-unit"> %</span></div></div><div class="stat-card"><div class="stat-label">平均接触回数</div><div class="stat-value">'+r.avgFreq+'<span class="stat-unit"> 回</span></div></div><div class="stat-card"><div class="stat-label">3回以上リーチ（有効接触）</div><div class="stat-value">'+(r.effectiveFreq3/10000).toFixed(0)+'<span class="stat-unit"> 万世帯</span></div></div>';
+}
+document.getElementById('grpSlider').addEventListener('input', e => update(parseInt(e.target.value)));
+document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => update(parseInt(btn.dataset.grp))));
+update(1000);
+</script>
+</body>
+</html>
